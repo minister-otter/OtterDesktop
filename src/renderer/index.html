@@ -1,0 +1,1289 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; img-src 'self' https://avatars.githubusercontent.com data:;"
+    />
+    <title>Otter Desktop</title>
+    <link rel="stylesheet" href="styles/main.css" />
+  </head>
+  <body>
+    <div id="app">
+      <!-- Title Bar -->
+      <div id="titlebar">
+        <div id="titlebar-drag">
+          <div id="app-icon">⎇</div>
+          <span id="titlebar-title">Otter Desktop</span>
+        </div>
+        <div id="titlebar-controls">
+          <button id="btn-minimize" onclick="window.git.minimize()">─</button>
+          <button id="btn-maximize" onclick="window.git.maximize()">□</button>
+          <button id="btn-close" onclick="window.git.close()">✕</button>
+        </div>
+      </div>
+
+      <!-- Top Toolbar -->
+      <div id="toolbar">
+        <div id="toolbar-left">
+          <div
+            class="repo-selector"
+            id="repo-selector-btn"
+            onclick="App.showRepoMenu()"
+          >
+            <span class="toolbar-icon">📁</span>
+            <div class="repo-selector-info">
+              <span id="current-repo-name">No Repository</span>
+              <span id="toolbar-repo-label">Current Repository</span>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+          <div class="toolbar-divider"></div>
+          <div
+            class="branch-selector"
+            id="branch-selector-btn"
+            onclick="App.showBranchMenu()"
+          >
+            <span class="toolbar-icon">⎇</span>
+            <div class="repo-selector-info">
+              <span id="current-branch-name">—</span>
+              <span id="toolbar-branch-label">Current Branch</span>
+            </div>
+            <span class="chevron">▾</span>
+          </div>
+        </div>
+
+        <div id="toolbar-right">
+          <button
+            class="toolbar-btn"
+            id="btn-fetch"
+            onclick="App.fetch()"
+            title="Fetch origin"
+          >
+            <span class="btn-icon">↓↑</span
+            ><span class="btn-label"> Fetch origin</span
+            ><span class="behind-badge" id="behind-badge" style="display: none"
+              >↓<span id="behind-count">0</span></span
+            >
+          </button>
+          <button
+            class="toolbar-btn"
+            id="btn-pull"
+            onclick="App.pull()"
+            title="Pull"
+          >
+            <span class="btn-icon">↓</span><span class="btn-label"> Pull</span>
+          </button>
+          <button
+            class="toolbar-btn primary"
+            id="btn-push"
+            onclick="App.push()"
+            title="Push"
+          >
+            <span class="btn-icon">↑</span
+            ><span class="btn-label"> Push origin</span>
+          </button>
+          <div class="toolbar-divider"></div>
+          <button
+            class="toolbar-btn icon-only"
+            id="btn-signout"
+            onclick="App.clearAuth()"
+            title="Sign out"
+            style="display:none"
+          >
+            ⏏
+          </button>
+          <button
+            class="toolbar-btn icon-only"
+            onclick="App.showSettings()"
+            title="Settings"
+          >
+            ⚙
+          </button>
+        </div>
+      </div>
+
+      <!-- Main Layout -->
+      <div id="main-layout">
+        <!-- Left Sidebar -->
+        <div id="sidebar">
+          <!-- Tab Bar -->
+          <div id="sidebar-tabs">
+            <button
+              class="sidebar-tab active"
+              id="tab-changes"
+              onclick="App.switchTab('changes')"
+            >
+              Changes
+            </button>
+            <button
+              class="sidebar-tab"
+              id="tab-history"
+              onclick="App.switchTab('history')"
+            >
+              History
+            </button>
+          </div>
+
+          <!-- Changes Panel -->
+          <div id="panel-changes" class="sidebar-panel active">
+            <!-- Scrollable file list area -->
+            <div class="changes-scroll-area">
+              <!-- All changed files (flat list with checkboxes) -->
+              <div class="file-section">
+                <div class="section-header">
+                  <span>Changed Files</span>
+                  <span class="file-count" id="changes-count">0</span>
+                  <div class="section-header-actions">
+                    <button
+                      class="section-action"
+                      onclick="App.checkAll()"
+                      title="Stage all"
+                    >
+                      All
+                    </button>
+                    <button
+                      class="section-action"
+                      onclick="App.uncheckAll()"
+                      title="Unstage all"
+                    >
+                      None
+                    </button>
+                  </div>
+                </div>
+                <div class="file-list" id="changes-list">
+                  <div
+                    class="empty-state"
+                    style="padding: 16px 12px; font-size: 11px"
+                  >
+                    No changes
+                  </div>
+                </div>
+              </div>
+
+              <!-- Conflicts (shown when present) -->
+              <div
+                class="file-section"
+                id="conflict-section"
+                style="display: none"
+              >
+                <div class="section-header conflict-header">
+                  <span>⚠ Conflicts</span>
+                  <span class="file-count" id="conflict-count">0</span>
+                </div>
+                <div class="file-list" id="conflict-list"></div>
+              </div>
+            </div>
+
+            <!-- Commit Form pinned at bottom -->
+            <div id="commit-form-inline">
+              <div id="commit-avatar-bar">
+                <div class="commit-avatar" id="user-avatar">G</div>
+                <span id="user-name-display">Git User</span>
+              </div>
+              <textarea
+                id="commit-summary"
+                placeholder="Summary (required)"
+                maxlength="72"
+                oninput="App.updateCommitBtn()"
+              ></textarea>
+              <div id="summary-counter"><span id="summary-len">0</span>/72</div>
+              <textarea
+                id="commit-description"
+                placeholder="Description (optional)"
+                rows="2"
+              ></textarea>
+              <button
+                id="btn-commit"
+                class="commit-btn"
+                onclick="App.commit()"
+                disabled
+              >
+                Commit to <span id="commit-branch-name">main</span>
+              </button>
+              <div id="commit-extras">
+                <button class="extra-btn" onclick="App.showStashModal()">
+                  💾 Stash
+                </button>
+                <button class="extra-btn" onclick="App.showStashListModal()">
+                  📦 Stashes
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <!-- History Panel -->
+          <div id="panel-history" class="sidebar-panel">
+            <div id="history-search-bar">
+              <input
+                type="text"
+                id="history-search"
+                placeholder="Filter commits..."
+                oninput="App.filterHistory(this.value)"
+              />
+            </div>
+            <div id="commit-list"></div>
+          </div>
+        </div>
+
+        <!-- Center / Main Area -->
+        <div id="center-panel">
+          <!-- Welcome Screen -->
+          <div id="welcome-screen">
+            <div class="welcome-content">
+              <div class="welcome-icon">⎇</div>
+              <h1>Otter Desktop</h1>
+              <p>A GitHub Desktop-inspired Git GUI</p>
+              <div class="welcome-actions">
+                <button
+                  class="welcome-btn primary"
+                  onclick="App.showCloneModal()"
+                >
+                  <span>Clone a Repository</span>
+                  <small>from GitHub, GitLab, or a URL</small>
+                </button>
+                <button class="welcome-btn" onclick="App.openRepo()">
+                  <span>Open a Local Repo</span>
+                  <small>choose a folder on your computer</small>
+                </button>
+                <button class="welcome-btn" onclick="App.showAddRepoModal()">
+                  <span>Add a Repository</span>
+                  <small>initialize or import any local folder</small>
+                </button>
+              </div>
+              <div id="recent-repos-section">
+                <h3>Recent Repositories</h3>
+                <div id="recent-repos-list"></div>
+              </div>
+              <div class="home-pref-row">
+                <label class="home-pref-label">
+                  <input
+                    type="checkbox"
+                    id="pref-keep-home"
+                    onchange="App.saveSetting('keepHomeOpen', this.checked)"
+                  />
+                  Keep this page visible when a repo is open
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- Diff View -->
+          <div id="diff-view" style="display: none">
+            <div id="diff-header">
+              <div id="diff-file-info">
+                <span id="diff-file-name"></span>
+                <span id="diff-file-status"></span>
+              </div>
+              <div id="diff-actions"></div>
+            </div>
+            <div id="diff-content"></div>
+          </div>
+
+          <!-- Conflict View -->
+          <div id="conflict-view" style="display: none">
+            <div id="conflict-header">
+              <h3>⚠ Merge Conflict</h3>
+              <p id="conflict-file-name"></p>
+            </div>
+            <div id="conflict-options">
+              <button
+                class="conflict-btn"
+                onclick="App.resolveConflict('ours')"
+              >
+                <span>Use Our Version</span>
+                <small>Keep the current branch changes</small>
+              </button>
+              <button
+                class="conflict-btn"
+                onclick="App.resolveConflict('theirs')"
+              >
+                <span>Use Their Version</span>
+                <small>Accept the incoming changes</small>
+              </button>
+              <button class="conflict-btn" onclick="App.openInEditor()">
+                <span>Open in Editor</span>
+                <small>Resolve manually in VS Code</small>
+              </button>
+            </div>
+          </div>
+
+          <!-- Commit History Detail -->
+          <div id="commit-detail-view" style="display: none">
+            <div id="commit-detail-header">
+              <div id="commit-detail-meta">
+                <div class="commit-avatar" id="commit-detail-avatar"></div>
+                <div>
+                  <div id="commit-detail-message"></div>
+                  <div id="commit-detail-info"></div>
+                </div>
+              </div>
+              <div id="commit-detail-hash"></div>
+            </div>
+            <!-- Two-panel: file list left, diff right -->
+            <div id="commit-detail-body">
+              <div id="commit-files-panel">
+                <div id="commit-files-header">
+                  <span>Changed Files</span>
+                  <span class="file-count" id="commit-files-count">0</span>
+                </div>
+                <div id="commit-files-list"></div>
+              </div>
+              <div id="commit-file-diff">
+                <div class="empty-state" style="padding-top: 60px">
+                  <div class="empty-state-icon">📄</div>
+                  Select a file to view its diff
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Status Bar -->
+      <div id="statusbar">
+        <span id="statusbar-branch">⎇ —</span>
+        <span id="statusbar-msg" class="statusbar-msg"></span>
+      </div>
+    </div>
+
+    <!-- ═══════════════════ MODALS ═══════════════════ -->
+
+    <!-- Clone Modal -->
+    <div id="modal-clone" class="modal-overlay" style="display: none">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Clone a Repository</h2>
+          <button class="modal-close" onclick="App.closeModal('modal-clone')">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Repository URL</label>
+            <input
+              type="text"
+              id="clone-url"
+              placeholder="https://github.com/user/repo.git"
+              oninput="App.onCloneUrlChange()"
+            />
+          </div>
+          <div class="form-group">
+            <label>Local Path</label>
+            <div class="input-with-btn">
+              <input
+                type="text"
+                id="clone-path"
+                placeholder="Choose destination..."
+              />
+              <button onclick="App.pickClonePath()">Browse…</button>
+            </div>
+          </div>
+          <div id="clone-status" class="status-msg"></div>
+        </div>
+        <div class="modal-footer">
+          <button onclick="App.closeModal('modal-clone')">Cancel</button>
+          <button
+            class="btn-primary"
+            id="btn-clone-go"
+            onclick="App.doClone()"
+            disabled
+          >
+            Clone
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Branch Modal -->
+    <div id="modal-branch" class="modal-overlay" style="display: none">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2>Create a Branch</h2>
+          <button class="modal-close" onclick="App.closeModal('modal-branch')">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Branch Name</label>
+            <input
+              type="text"
+              id="new-branch-name"
+              placeholder="my-feature-branch"
+            />
+          </div>
+          <div class="form-group">
+            <label>Based on</label>
+            <select id="branch-from"></select>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button onclick="App.closeModal('modal-branch')">Cancel</button>
+          <button class="btn-primary" onclick="App.createBranch()">
+            Create Branch
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stash Modal -->
+    <div id="modal-stash" class="modal-overlay" style="display: none">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2>Stash Changes</h2>
+          <button class="modal-close" onclick="App.closeModal('modal-stash')">
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Message (optional)</label>
+            <input
+              type="text"
+              id="stash-message"
+              placeholder="WIP: describe your changes"
+            />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button onclick="App.closeModal('modal-stash')">Cancel</button>
+          <button class="btn-primary" onclick="App.doStash()">
+            Stash Changes
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Stash List Modal -->
+    <div id="modal-stash-list" class="modal-overlay" style="display: none">
+      <div class="modal">
+        <div class="modal-header">
+          <h2>Stashes</h2>
+          <button
+            class="modal-close"
+            onclick="App.closeModal('modal-stash-list')"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div id="stash-list-content"></div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Repo Menu Popup -->
+    <div id="repo-menu" class="popup-menu" style="display: none">
+      <div class="popup-menu-header">Recent Repositories</div>
+      <div id="repo-menu-list"></div>
+      <div class="popup-menu-divider"></div>
+      <div class="popup-menu-item" onclick="App.openRepo()">
+        📂 Open a Local Repository…
+      </div>
+      <div
+        class="popup-menu-item"
+        onclick="
+          App.showAddRepoModal();
+          App.closePopups();
+        "
+      >
+        ⊕ Add / Initialize a Repository…
+      </div>
+      <div
+        class="popup-menu-item"
+        onclick="
+          App.showCloneModal();
+          App.closePopups();
+        "
+      >
+        ⬇ Clone a Repository…
+      </div>
+      <div
+        class="popup-menu-item"
+        onclick="
+          App.showAddRemoteModal();
+          App.closePopups();
+        "
+      >
+        🔗 Add / Change Remote URL…
+      </div>
+      <div
+        class="popup-menu-divider"
+        id="remove-repo-divider"
+        style="display: none"
+      ></div>
+      <div
+        class="popup-menu-item danger-item"
+        id="remove-current-repo-item"
+        style="display: none"
+        onclick="
+          App.showRemoveCurrentRepo();
+          App.closePopups();
+        "
+      >
+        ✕ Remove This Repository…
+      </div>
+    </div>
+
+    <!-- Branch Menu Popup -->
+    <div id="branch-menu" class="popup-menu" style="display: none">
+      <div class="popup-menu-header">Switch Branch</div>
+      <input
+        type="text"
+        id="branch-filter"
+        class="popup-search"
+        placeholder="Filter branches…"
+        oninput="App.filterBranches(this.value)"
+      />
+      <div id="branch-menu-list"></div>
+      <div class="popup-menu-divider"></div>
+      <div
+        class="popup-menu-item"
+        onclick="
+          App.showBranchModal();
+          App.closePopups();
+        "
+      >
+        ⎇ New Branch…
+      </div>
+    </div>
+
+    <!-- Settings Modal -->
+    <div id="modal-settings" class="modal-overlay" style="display: none">
+      <div class="modal modal-settings-lg">
+        <div class="modal-header">
+          <h2>Settings</h2>
+          <button
+            class="modal-close"
+            onclick="App.closeModal('modal-settings')"
+          >
+            ✕
+          </button>
+        </div>
+
+        <div class="settings-layout">
+          <!-- Left nav -->
+          <nav class="settings-nav">
+            <button
+              class="settings-nav-item active"
+              id="snav-account"
+              onclick="App.switchSettingsTab('account')"
+            >
+              <span class="snav-icon">👤</span> Account
+            </button>
+            <button
+              class="settings-nav-item"
+              id="snav-appearance"
+              onclick="App.switchSettingsTab('appearance')"
+            >
+              <span class="snav-icon">🎨</span> Appearance
+            </button>
+            <button
+              class="settings-nav-item"
+              id="snav-interface"
+              onclick="App.switchSettingsTab('interface')"
+            >
+              <span class="snav-icon">🖥</span> Interface
+            </button>
+            <button
+              class="settings-nav-item"
+              id="snav-sync"
+              onclick="App.switchSettingsTab('sync')"
+            >
+              <span class="snav-icon">🔄</span> Sync
+            </button>
+          </nav>
+
+          <!-- Right content panels -->
+          <div class="settings-content">
+            <!-- ── Account ─────────────────────────────────────────────────── -->
+            <div class="settings-tab" id="stab-account">
+              <div class="stab-title">Account</div>
+
+              <!-- Git Identity (editable) -->
+              <div class="account-card">
+                <div class="account-card-title">Git Identity</div>
+                <div class="account-card-desc">
+                  Used as the author name and email on every commit.
+                </div>
+                <div class="auth-identity-row" id="auth-identity-row">
+                  <div class="auth-avatar" id="auth-avatar-display">?</div>
+                  <div class="auth-user-info">
+                    <span id="auth-username-display">Not configured</span>
+                    <small id="auth-email-display"></small>
+                  </div>
+                </div>
+                <div class="form-group">
+                  <label>Display Name</label>
+                  <input
+                    type="text"
+                    id="git-config-name"
+                    placeholder="Your Name"
+                    autocomplete="name"
+                  />
+                </div>
+                <div class="form-group">
+                  <label>Email Address</label>
+                  <input
+                    type="text"
+                    id="git-config-email"
+                    placeholder="you@example.com"
+                    autocomplete="email"
+                  />
+                </div>
+                <button class="auth-connect-btn" onclick="App.saveGitConfig()">
+                  Save Identity
+                </button>
+              </div>
+
+              <!-- Remote Credentials -->
+              <div class="account-card">
+                <div class="account-card-title">Remote Credentials</div>
+                <div class="account-card-desc">
+                  Used to authenticate push, pull, and fetch operations over
+                  HTTPS.
+                </div>
+                <div class="auth-creds-status" id="auth-creds-status"></div>
+                <div id="auth-form" style="display: none">
+                  <div class="auth-provider-tabs">
+                    <button
+                      class="auth-tab active"
+                      id="auth-tab-github"
+                      onclick="App.switchAuthTab('github')"
+                    >
+                      GitHub
+                    </button>
+                    <button
+                      class="auth-tab"
+                      id="auth-tab-bitbucket"
+                      onclick="App.switchAuthTab('bitbucket')"
+                    >
+                      Bitbucket
+                    </button>
+                  </div>
+                  <div class="form-group" style="margin-top: 10px">
+                    <label>Username</label>
+                    <input
+                      type="text"
+                      id="auth-username"
+                      placeholder="your-username"
+                      autocomplete="username"
+                    />
+                  </div>
+                  <div class="form-group">
+                    <label id="auth-token-label">Personal Access Token</label>
+                    <input
+                      type="password"
+                      id="auth-token"
+                      placeholder="ghp_xxxxxxxxxxxx"
+                      autocomplete="current-password"
+                    />
+                    <small class="auth-hint" id="auth-token-hint">
+                      GitHub: Settings → Developer settings → Personal access
+                      tokens (needs <code>repo</code> scope)
+                    </small>
+                  </div>
+                  <div style="display: flex; gap: 8px">
+                    <button class="auth-connect-btn" onclick="App.saveAuth()">
+                      Save credentials
+                    </button>
+                    <button
+                      class="auth-cancel-btn"
+                      onclick="App.cancelAuthForm()"
+                    >
+                      Cancel
+                    </button>
+                  </div>
+                </div>
+              </div>
+              <!-- GitHub OAuth App configuration -->
+              <div class="account-card" id="github-oauth-card">
+                <div class="account-card-title">GitHub OAuth App</div>
+                <div class="account-card-desc">
+                  Required for the "Sign in with GitHub" browser flow.
+                  <a
+                    class="auth-ext-link"
+                    href="#"
+                    onclick="
+                      event.preventDefault();
+                      window.git.openExternal(
+                        'https://github.com/settings/applications/new',
+                      );
+                    "
+                    >Create an OAuth App</a
+                  >
+                  on GitHub — set the callback URL to
+                  <code>http://localhost</code>.
+                </div>
+                <div id="github-oauth-config-status"></div>
+                <div class="form-group">
+                  <label>Client ID</label>
+                  <input
+                    type="text"
+                    id="github-client-id-input"
+                    placeholder="Iv1.xxxxxxxxxxxxxxxx"
+                    autocomplete="off"
+                  />
+                </div>
+                <div class="form-group">
+                  <label>Client Secret</label>
+                  <input
+                    type="password"
+                    id="github-client-secret-input"
+                    placeholder="Leave blank to keep existing"
+                    autocomplete="off"
+                  />
+                </div>
+                <button
+                  class="auth-connect-btn"
+                  onclick="App.saveGithubOAuthConfig()"
+                >
+                  Save OAuth App
+                </button>
+              </div>
+            </div>
+
+            <!-- ── Appearance ──────────────────────────────────────────────── -->
+            <div
+              class="settings-tab"
+              id="stab-appearance"
+              style="display: none"
+            >
+              <div class="stab-title">Appearance</div>
+
+              <div class="setting-label">Theme</div>
+              <div class="theme-picker">
+                <button
+                  class="theme-opt"
+                  id="theme-opt-dark"
+                  onclick="App.saveSetting('theme', 'dark')"
+                >
+                  <div class="theme-preview-box dark-box"></div>
+                  <span>Dark</span>
+                </button>
+                <button
+                  class="theme-opt"
+                  id="theme-opt-light"
+                  onclick="App.saveSetting('theme', 'light')"
+                >
+                  <div class="theme-preview-box light-box"></div>
+                  <span>Light</span>
+                </button>
+                <button
+                  class="theme-opt"
+                  id="theme-opt-auto"
+                  onclick="App.saveSetting('theme', 'auto')"
+                >
+                  <div class="theme-preview-box auto-box"></div>
+                  <span>Auto</span>
+                </button>
+              </div>
+              <small class="setting-hint"
+                >Auto follows your Windows system preference.</small
+              >
+            </div>
+
+            <!-- ── Interface ───────────────────────────────────────────────── -->
+            <div class="settings-tab" id="stab-interface" style="display: none">
+              <div class="stab-title">Interface</div>
+              <label class="settings-row">
+                <div class="settings-row-text">
+                  <span>Keep home page visible when repo is open</span>
+                  <small
+                    >Home only hides when you select a file or commit</small
+                  >
+                </div>
+                <input
+                  type="checkbox"
+                  id="s-keep-home"
+                  onchange="App.saveSetting('keepHomeOpen', this.checked)"
+                />
+              </label>
+              <label class="settings-row">
+                <div class="settings-row-text">
+                  <span>Append commit trailer</span>
+                  <small>Adds <code>Committed-via: OtterDesktop</code> as a git trailer to every commit made through this app</small>
+                </div>
+                <input
+                  type="checkbox"
+                  id="s-append-trailer"
+                  onchange="App.saveSetting('appendTrailer', this.checked)"
+                />
+              </label>
+            </div>
+
+            <!-- ── Sync ────────────────────────────────────────────────────── -->
+            <div class="settings-tab" id="stab-sync" style="display: none">
+              <div class="stab-title">Sync</div>
+              <label class="settings-row">
+                <div class="settings-row-text">
+                  <span>Auto-fetch when app gains focus</span>
+                  <small
+                    >Fetches silently when you switch back to the app</small
+                  >
+                </div>
+                <input
+                  type="checkbox"
+                  id="s-auto-fetch-focus"
+                  onchange="App.saveSetting('autoFetchOnFocus', this.checked)"
+                />
+              </label>
+              <div class="settings-row">
+                <div class="settings-row-text">
+                  <span>Periodic background fetch</span>
+                  <small
+                    >Silently checks for remote changes in the background</small
+                  >
+                </div>
+                <select
+                  id="s-fetch-interval"
+                  onchange="
+                    App.saveSetting('fetchInterval', +this.value);
+                    App.setupPeriodicFetch();
+                  "
+                >
+                  <option value="0">Disabled</option>
+                  <option value="5">Every 5 min</option>
+                  <option value="15">Every 15 min</option>
+                  <option value="30">Every 30 min</option>
+                </select>
+              </div>
+            </div>
+          </div>
+          <!-- /settings-content -->
+        </div>
+        <!-- /settings-layout -->
+
+        <div class="modal-footer">
+          <button
+            class="btn-primary"
+            onclick="App.closeModal('modal-settings')"
+          >
+            Done
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Initialize & Publish Repository Modal -->
+    <div id="modal-init-repo" class="modal-overlay" style="display: none">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2>Initialize Repository</h2>
+          <button
+            class="modal-close"
+            onclick="App.closeModal('modal-init-repo')"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <div class="form-group">
+            <label>Local Path</label>
+            <div id="init-repo-path" class="init-repo-path-display"></div>
+          </div>
+          <div class="form-group">
+            <label>Repository Name</label>
+            <input
+              type="text"
+              id="init-repo-name"
+              placeholder="my-project"
+              autocomplete="off"
+            />
+          </div>
+          <div class="form-group">
+            <label
+              >Description <span class="label-optional">(optional)</span></label
+            >
+            <input
+              type="text"
+              id="init-repo-desc"
+              placeholder="A short description of this repository"
+            />
+          </div>
+          <div class="form-group" id="init-repo-vis-group">
+            <label>Visibility</label>
+            <div class="init-repo-visibility">
+              <label class="init-repo-vis-opt">
+                <input type="radio" name="init-vis" value="public" checked />
+                <div class="init-repo-vis-text">
+                  <strong>Public</strong>
+                  <small>Anyone on GitHub can see this repository</small>
+                </div>
+              </label>
+              <label class="init-repo-vis-opt">
+                <input type="radio" name="init-vis" value="private" />
+                <div class="init-repo-vis-text">
+                  <strong>Private</strong>
+                  <small>Only you (and collaborators) can see it</small>
+                </div>
+              </label>
+            </div>
+          </div>
+          <div class="form-group">
+            <label class="init-gitignore-label">
+              <input
+                type="checkbox"
+                id="init-gitignore-check"
+                checked
+                onchange="App.onGitignoreCheckChange()"
+              />
+              Add .gitignore
+            </label>
+            <select id="init-gitignore-template" class="init-gitignore-select">
+              <option value="node">Node.js</option>
+              <option value="python">Python</option>
+              <option value="java">Java / Maven / Gradle</option>
+              <option value="dotnet">C# / .NET</option>
+              <option value="go">Go</option>
+              <option value="rust">Rust</option>
+              <option value="php">PHP</option>
+              <option value="ruby">Ruby</option>
+              <option value="swift">Swift / iOS</option>
+              <option value="android">Android</option>
+              <option value="unity">Unity</option>
+              <option value="cpp">C / C++</option>
+            </select>
+            <small class="init-gitignore-hint" id="init-gitignore-hint"
+              >Auto-detected from your project files</small
+            >
+          </div>
+          <div
+            id="init-repo-no-auth"
+            class="init-repo-notice"
+            style="display: none"
+          >
+            <span>⚠</span> Sign in with GitHub to publish. You can still
+            initialize the folder locally.
+          </div>
+          <div
+            id="init-repo-status"
+            class="status-msg"
+            style="margin-top: 8px"
+          ></div>
+        </div>
+        <div class="modal-footer" style="gap: 8px">
+          <button onclick="App.closeModal('modal-init-repo')">Cancel</button>
+          <button id="btn-init-local" onclick="App.initLocalOnly()">
+            Initialize Locally
+          </button>
+          <button
+            class="btn-primary"
+            id="btn-publish-repo"
+            onclick="App.initAndPublish()"
+          >
+            ↑ Publish to GitHub
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Remove Repository Modal -->
+    <div id="modal-remove-repo" class="modal-overlay" style="display: none">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2>Remove Repository</h2>
+          <button
+            class="modal-close"
+            onclick="App.closeModal('modal-remove-repo')"
+          >
+            ✕
+          </button>
+        </div>
+        <div class="modal-body">
+          <p
+            style="
+              font-size: 13px;
+              color: var(--text-secondary);
+              margin: 0 0 16px;
+            "
+          >
+            What would you like to do with
+            <strong id="remove-repo-name-display"></strong>?
+          </p>
+          <div class="remove-repo-options">
+            <label class="remove-repo-opt">
+              <input
+                type="radio"
+                name="remove-mode"
+                value="list"
+                checked
+                onchange="App.onRemoveModeChange()"
+              />
+              <div class="remove-repo-opt-text">
+                <strong>Remove from list</strong>
+                <small>All files and git history stay on disk</small>
+              </div>
+            </label>
+            <label class="remove-repo-opt">
+              <input
+                type="radio"
+                name="remove-mode"
+                value="git"
+                onchange="App.onRemoveModeChange()"
+              />
+              <div class="remove-repo-opt-text">
+                <strong>Remove git history only</strong>
+                <small
+                  >Deletes the .git folder — your files are kept, history is
+                  gone</small
+                >
+              </div>
+            </label>
+            <label class="remove-repo-opt danger-opt">
+              <input
+                type="radio"
+                name="remove-mode"
+                value="all"
+                onchange="App.onRemoveModeChange()"
+              />
+              <div class="remove-repo-opt-text">
+                <strong>Delete entire folder</strong>
+                <small
+                  >Permanently deletes all files — this cannot be undone</small
+                >
+              </div>
+            </label>
+          </div>
+          <div
+            id="remove-confirm-section"
+            class="remove-confirm-section"
+            style="display: none"
+          >
+            <div class="remove-confirm-warning">
+              ⚠ This will permanently delete all project files from your disk.
+              This action <strong>cannot be undone</strong>.
+            </div>
+            <label class="remove-confirm-label">
+              Type <strong id="remove-confirm-name-hint"></strong> to confirm:
+            </label>
+            <input
+              type="text"
+              id="remove-confirm-input"
+              class="remove-confirm-input"
+              placeholder="Repository name"
+              oninput="App.onRemoveConfirmInput()"
+              autocomplete="off"
+              spellcheck="false"
+            />
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button onclick="App.closeModal('modal-remove-repo')">Cancel</button>
+          <button
+            class="btn-danger"
+            id="btn-confirm-remove"
+            onclick="App.confirmRemoveRepo()"
+          >
+            Remove
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- File Context Menu -->
+    <div id="file-ctx-menu" class="ctx-menu" style="display: none">
+      <div class="ctx-item" id="ctx-stage-item" onclick="App.stageSelected()">
+        Stage Selected
+      </div>
+      <div
+        class="ctx-item"
+        id="ctx-unstage-item"
+        onclick="App.unstageSelected()"
+      >
+        Unstage Selected
+      </div>
+      <div class="ctx-separator"></div>
+      <div class="ctx-item danger" onclick="App.revertSelected()">
+        Revert Changes
+      </div>
+    </div>
+
+    <!-- Add Remote / Create Repo Modal -->
+    <div id="modal-add-remote" class="modal-overlay" style="display: none">
+      <div class="modal modal-sm">
+        <div class="modal-header">
+          <h2 id="remote-modal-title">Publish Repository</h2>
+          <button class="modal-close" onclick="App.closeModal('modal-add-remote')">✕</button>
+        </div>
+        <div class="modal-body" style="gap:12px">
+
+          <!-- Mode tabs — hidden when only one option makes sense -->
+          <div id="remote-mode-tabs" class="auth-provider-tabs" style="display:none">
+            <button class="auth-tab active" id="remote-tab-create"
+              onclick="App.switchRemoteTab('create')">Create New Repo</button>
+            <button class="auth-tab" id="remote-tab-connect"
+              onclick="App.switchRemoteTab('connect')">Connect Existing</button>
+          </div>
+
+          <!-- ── Create New Repo ── -->
+          <div id="remote-pane-create">
+            <div id="remote-provider-badge" style="display:flex;align-items:center;gap:8px;margin-bottom:10px">
+              <span id="remote-provider-icon" style="font-size:18px"></span>
+              <span id="remote-provider-label" style="font-size:12px;color:var(--text-secondary)"></span>
+            </div>
+            <div class="form-group">
+              <label>Repository Name</label>
+              <input type="text" id="new-repo-name-input" autocomplete="off" spellcheck="false"
+                placeholder="my-project" />
+            </div>
+            <div class="form-group">
+              <label>Description <span class="label-optional">(optional)</span></label>
+              <input type="text" id="new-repo-desc-input" autocomplete="off"
+                placeholder="A short description" />
+            </div>
+            <div class="form-group">
+              <label>Visibility</label>
+              <div class="init-repo-visibility">
+                <label class="init-repo-vis-opt">
+                  <input type="radio" name="new-repo-vis" value="public" checked />
+                  <div class="init-repo-vis-text">
+                    <strong>Public</strong>
+                    <small>Anyone can see this repository</small>
+                  </div>
+                </label>
+                <label class="init-repo-vis-opt">
+                  <input type="radio" name="new-repo-vis" value="private" />
+                  <div class="init-repo-vis-text">
+                    <strong>Private</strong>
+                    <small>Only you and collaborators can see it</small>
+                  </div>
+                </label>
+              </div>
+            </div>
+          </div>
+
+          <!-- ── Connect Existing ── -->
+          <div id="remote-pane-connect" style="display:none">
+            <p style="font-size:12px;color:var(--text-secondary);margin:0 0 12px;line-height:1.6">
+              Enter the URL of an existing repository on GitHub, Bitbucket, or any git host.
+            </p>
+            <div class="form-group">
+              <label>Remote URL</label>
+              <input type="text" id="remote-url-input"
+                placeholder="https://github.com/user/repo.git"
+                autocomplete="off" spellcheck="false" />
+            </div>
+            <div class="form-group">
+              <label>Remote Name</label>
+              <input type="text" id="remote-name-input" value="origin" autocomplete="off" />
+            </div>
+          </div>
+
+          <div id="remote-modal-status" class="status-msg"></div>
+        </div>
+        <div class="modal-footer">
+          <button onclick="App.closeModal('modal-add-remote')">Cancel</button>
+          <button class="btn-primary" id="btn-save-remote" onclick="App.saveRemote()">Create & Push</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- Commit Context Menu -->
+    <div id="commit-ctx-menu" class="ctx-menu" style="display:none">
+      <div class="ctx-item" id="ctx-commit-undo" onclick="App.undoCommit()">↩ Undo Commit</div>
+    </div>
+
+    <!-- Auth Gate — full-screen overlay shown before user is authenticated -->
+    <div id="auth-gate" class="auth-gate-overlay" style="display: none">
+      <div class="auth-gate-box">
+        <div class="auth-gate-logo">⎇</div>
+        <h2 class="auth-gate-title">Otter Desktop</h2>
+
+        <!-- Provider selection -->
+        <div id="auth-gate-pick">
+          <p class="auth-gate-sub">
+            Connect your account to push, pull, and fetch from remote
+            repositories — or continue with your local git credentials.
+          </p>
+          <div class="auth-gate-providers">
+            <button
+              class="auth-gate-provider-btn auth-gate-oauth-btn"
+              id="auth-gate-oauth-btn"
+              onclick="App.gateStartOAuth()"
+            >
+              Sign in with GitHub
+            </button>
+            <div class="auth-gate-or">or use a personal access token</div>
+            <button
+              class="auth-gate-provider-btn"
+              onclick="App.gateShowForm('github')"
+            >
+              GitHub (Personal Access Token)
+            </button>
+            <button
+              class="auth-gate-provider-btn"
+              onclick="App.gateShowForm('bitbucket')"
+            >
+              Sign in with Bitbucket
+            </button>
+          </div>
+          <button class="auth-gate-skip-btn" onclick="App.gateContinue()">
+            Continue without signing in →
+          </button>
+        </div>
+
+        <!-- OAuth waiting screen -->
+        <div id="auth-gate-waiting" style="display: none">
+          <div class="auth-gate-spin"></div>
+          <p class="auth-gate-wait-msg" id="auth-gate-wait-msg">
+            Opening GitHub in your browser…
+          </p>
+          <p class="auth-gate-sub" style="margin: 0 0 20px">
+            Authorize Otter Desktop on GitHub, then return here.
+          </p>
+          <button class="auth-gate-back-btn" onclick="App.gateCancelOAuth()">
+            Cancel
+          </button>
+        </div>
+
+        <!-- Inline credentials form -->
+        <div id="auth-gate-form" style="display: none">
+          <p class="auth-gate-form-label" id="auth-gate-form-label">
+            GitHub Personal Access Token
+          </p>
+          <div class="auth-gate-field">
+            <label>Username</label>
+            <input
+              class="auth-gate-input"
+              type="text"
+              id="auth-gate-username"
+              autocomplete="off"
+              placeholder="username"
+            />
+          </div>
+          <div class="auth-gate-field">
+            <label id="auth-gate-token-label">Personal Access Token</label>
+            <input
+              class="auth-gate-input"
+              type="password"
+              id="auth-gate-token"
+              placeholder="token"
+            />
+          </div>
+          <div class="auth-gate-form-row">
+            <button class="auth-gate-back-btn" onclick="App.gateBack()">
+              ← Back
+            </button>
+            <button
+              class="auth-gate-signin-btn"
+              id="auth-gate-signin-btn"
+              onclick="App.gateSave()"
+            >
+              Sign In
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Toast -->
+    <div id="toast" class="toast"
+      oncontextmenu="if(this.dataset.msg){event.preventDefault();copyToClipboard(this.dataset.msg);}">
+    </div>
+
+    <script src="app.js"></script>
+  </body>
+</html>
